@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#315b43">
+<title>30 Cüz Takip Defteri</title>
+<style>
+:root{--green:#27834b;--brown:#a8794d;--ink:#243329;--muted:#718075;--paper:#f6f5ef;--card:#fff;--line:#e3e7df}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:linear-gradient(135deg,#244b35,#477858);color:#fff;padding:24px 18px 22px;border-radius:0 0 24px 24px}
+h1{font-size:23px;margin:0 0 5px}header p{margin:0;color:#e2eee4;font-size:13px}
+main{max-width:760px;margin:auto;padding:16px 14px 40px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:-4px}
+.stat{background:var(--card);padding:14px;border:1px solid var(--line);border-radius:15px}
+.stat strong{display:block;font-size:25px}.stat span{color:var(--muted);font-size:12px}
+.green{color:var(--green)}.brown{color:var(--brown)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 12px}
+select,button{font:inherit;border-radius:11px;border:1px solid var(--line);padding:10px 12px;background:#fff;color:var(--ink)}
+select{flex:1;min-width:130px}
+button{cursor:pointer}.filter button.active{background:#315b43;color:white;border-color:#315b43}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin:10px 2px 16px}
+.dot{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:13px;margin:10px 0;box-shadow:0 2px 8px #20302008}
+.cardtop{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.cardtop h2{font-size:17px;margin:0}
+.listen{font-size:12px;padding:8px 10px;border-radius:20px}
+.listen.yes{background:#e6f3e9;color:#23683d;border-color:#c6e3ce}
+.pages{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.page{min-height:42px;padding:7px 2px;border-radius:9px;font-weight:650;font-size:13px;background:#f0f2ee;border:1px solid #e1e6df}
+.page.weak{background:var(--brown);color:#fff;border-color:var(--brown)}
+.page.strong{background:var(--green);color:#fff;border-color:var(--green)}
+.counts{display:flex;justify-content:space-between;gap:6px;margin-top:10px;color:var(--muted);font-size:11px}
+.empty{text-align:center;color:var(--muted);padding:30px 10px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.actions button{font-size:12px}.hint{font-size:12px;color:var(--muted);line-height:1.5;margin:14px 2px}
+footer{text-align:center;color:var(--muted);font-size:11px;padding:14px}
+@media(min-width:600px){.stats{grid-template-columns:repeat(4,1fr)}.pages{grid-template-columns:repeat(10,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header><h1>30 Cüz Hafızlık Tekrarı</h1><p>Hafızlık • Sağlamlık ve dinleme takibi</p></header>
+<main>
+<section class="stats">
+ <div class="stat"><strong id="listened">0/30</strong><span>Dinlenen cüz</span></div>
+ <div class="stat"><strong id="unlistened">30/30</strong><span>Dinlenmeyen cüz</span></div>
+ <div class="stat"><strong class="green" id="strong">0</strong><span>Sağlam sayfa</span></div>
+ <div class="stat"><strong class="brown" id="weak">0</strong><span>Zayıf sayfa</span></div>
+</section>
+<div class="tools filter" id="filters">
+ <button class="active" data-filter="all">Tümü</button>
+ <button data-filter="yes">Dinlenen</button>
+ <button data-filter="no">Dinlenmeyen</button>
+</div>
+<div class="legend">
+ <span><i class="dot" style="background:#27834b"></i>Sağlam</span>
+ <span><i class="dot" style="background:#a8794d"></i>Zayıf</span>
+ <span><i class="dot" style="background:#f0f2ee;border:1px solid #dce2da"></i>İşaretlenmemiş</span>
+</div>
+<div id="list"></div>
+<div class="actions">
+ <button id="export">Yedeği indir</button>
+ <button id="import">Yedek yükle</button>
+ <button id="reset">Tüm işaretleri sıfırla</button>
+ <input id="file" type="file" accept="application/json" hidden>
+</div>
+<p class="hint">Sayfa kutusuna dokundukça durum sırasıyla değişir: boş → zayıf → sağlam → boş. Dinleme durumunu cüz başlığındaki düğmeden değiştirebilirsiniz. Değişiklikler bu telefona otomatik kaydedilir. Telefon değiştirirken “Yedeği indir” ile dosyayı saklayıp diğer telefonda “Yedek yükle” seçeneğini kullanabilirsiniz. İki telefon arasında otomatik eşitleme bu ilk sürümde henüz etkin değildir.</p>
+</main>
+<footer>30 cüz • Her cüz için 20 takip kutusu</footer>
+<script>
+const KEY='hafizlik_30_cuz_v1';
+const fresh=()=>({pages:Array.from({length:30},()=>Array(20).fill(0)),listened:Array(30).fill(false)});
+let data=fresh(),filter='all';
+try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved&&saved.pages?.length===30&&saved.listened?.length===30)data=saved}catch(e){}
+const save=()=>localStorage.setItem(KEY,JSON.stringify(data));
+const $=id=>document.getElementById(id);
+function stats(){
+ const s=data.pages.flat().filter(x=>x===2).length,w=data.pages.flat().filter(x=>x===1).length,l=data.listened.filter(Boolean).length;
+ $('listened').textContent=l+'/30';$('unlistened').textContent=(30-l)+'/30';$('strong').textContent=s;$('weak').textContent=w;
+}
+function render(){
+ stats();const list=$('list');list.innerHTML='';
+ let shown=0;
+ data.pages.forEach((pages,i)=>{
+  if(filter==='yes'&&!data.listened[i]||filter==='no'&&data.listened[i])return;
+  shown++;
+  const card=document.createElement('section');card.className='card';
+  const top=document.createElement('div');top.className='cardtop';
+  const h=document.createElement('h2');h.textContent=(i+1)+'. Cüz';
+  const b=document.createElement('button');b.className='listen'+(data.listened[i]?' yes':'');b.textContent=data.listened[i]?'✓ Dinlendi':'Dinlenmedi';
+  b.addEventListener('click',()=>{data.listened[i]=!data.listened[i];save();render()});
+  top.append(h,b);card.append(top);
+  const grid=document.createElement('div');grid.className='pages';
+  pages.forEach((v,j)=>{
+   const p=document.createElement('button');p.className='page'+(v===1?' weak':v===2?' strong':'');p.textContent=j+1;
+   p.setAttribute('aria-label',`Cüz ${i+1}, sayfa ${j+1}: ${v===0?'işaretlenmemiş':v===1?'zayıf':'sağlam'}`);
+   p.addEventListener('click',()=>{data.pages[i][j]=(data.pages[i][j]+1)%3;save();render()});grid.append(p);
+  });
+  card.append(grid);
+  const c=document.createElement('div');c.className='counts';
+  c.innerHTML=`<span>Sağlam: ${pages.filter(x=>x===2).length}</span><span>Zayıf: ${pages.filter(x=>x===1).length}</span><span>Boş: ${pages.filter(x=>x===0).length}</span>`;
+  card.append(c);list.append(card);
+ });
+ if(!shown)list.innerHTML='<div class="empty">Bu kategoride henüz cüz yok.</div>';
+}
+$('filters').addEventListener('click',e=>{const b=e.target.closest('button[data-filter]');if(!b)return;filter=b.dataset.filter;document.querySelectorAll('#filters button').forEach(x=>x.classList.toggle('active',x===b));render()});
+$('export').onclick=()=>{
+ if(window.AndroidBackup){window.AndroidBackup.saveBackup(JSON.stringify(data,null,2));return;}
+ const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='30-cuz-yedek.json';a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$('import').onclick=()=>{if(window.AndroidBackup){window.AndroidBackup.pickBackup();return;}$('file').click();};
+function applyBackup(raw){try{const x=typeof raw==='string'?JSON.parse(raw):raw;if(x.pages?.length!==30||x.listened?.length!==30||x.pages.some(p=>!Array.isArray(p)||p.length!==20))throw Error();data=x;save();render();alert('Yedek yüklendi.')}catch(err){alert('Yedek dosyası geçerli değil.')}}
+window.receiveBackup=applyBackup;
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{applyBackup(await f.text())}catch(err){alert('Yedek dosyası geçerli değil.')}e.target.value=''};
+$('reset').onclick=()=>{if(confirm('30 cüzdeki bütün sayfa ve dinleme işaretleri silinsin mi?')){data=fresh();save();render()}};
+render();
+</script>
+</body></html>
